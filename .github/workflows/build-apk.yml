@@ -53,7 +53,7 @@ jobs:
           npx cap init "PhotoCraft" "com.photocraft.custom" --web-dir www
           npx cap add android
           npx cap sync android
-          cd android
+          cd android && printf '\nsubprojects {\n    configurations.all {\n        resolutionStrategy {\n            force "org.jetbrains.kotlin:kotlin-stdlib:1.8.22"\n            force "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22"\n            force "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22"\n        }\n    }\n}\n' >> build.gradle
           chmod +x gradlew
           ./gradlew assembleDebug
 

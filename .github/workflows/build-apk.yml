@@ -22,7 +22,48 @@ jobs:
           cd photocraft-src
           rustup target add wasm32-unknown-unknown
           cargo install trunk --locked
+      - name: Patch std::time for WebAssembly
+        run: |
+          python3 - << 'EOF'
+          import pathlib, re
 
+          root = pathlib.Path("photocraft-src")
+
+          # 1. إضافة web-time إلى ملفات Cargo.toml
+          for toml in root.rglob("Cargo.toml"):
+              txt = toml.read_text(encoding="utf-8")
+              if "[dependencies]" in txt and "web-time" not in txt:
+                  new_txt = txt.replace("[dependencies]", '[dependencies]\nweb-time = "1.1"', 1)
+                  toml.write_text(new_txt, encoding="utf-8")
+
+          # 2. استبدال std::time بـ web_time في ملفات .rs
+          for p in root.rglob("*.rs"):
+              txt = p.read_text(encoding="utf-8")
+              new_txt = txt
+              new_txt = new_txt.replace("std::time::Instant", "web_time::Instant")
+              new_txt = new_txt.replace("std::time::SystemTime", "web_time::SystemTime")
+              new_txt = new_txt.replace("std::time::UNIX_EPOCH", "web_time::UNIX_EPOCH")
+              new_txt = re.sub(
+                  r"use std::time::\{([^}]*)\};",
+                  lambda m: "use std::time::{" + m.group(1) + "};"
+                  if not any(k in m.group(1) for k in ("Instant", "SystemTime", "UNIX_EPOCH"))
+                  else "use web_time::{" + m.group(1) + "};",
+                  new_txt,
+              )
+              new_txt = new_txt.replace("use std::time::Instant;", "use web_time::Instant;")
+              new_txt = new_txt.replace("use std::time::SystemTime;", "use web_time::SystemTime;")
+              new_txt = new_txt.replace("use std::time::UNIX_EPOCH;", "use web_time::UNIX_EPOCH;")
+
+              # إصلاح تعارض النوع في crates/io/src/lib.rs
+              if p.as_posix().endswith("crates/io/src/lib.rs"):
+                  new_txt = new_txt.replace(
+                      "Ok(Self { len, modified })",
+                      "let modified = modified.duration_since(std::time::UNIX_EPOCH).map(|d| web_time::UNIX_EPOCH + d).unwrap_or(web_time::UNIX_EPOCH); Ok(Self { len, modified })"
+                  )
+
+              if new_txt != txt:
+                  p.write_text(new_txt, encoding="utf-8")
+          EOF
       - name: Build PhotoCraft WebAssembly
         run: |
           cd photocraft-src/apps/photocraft-web

@@ -60,7 +60,9 @@ jobs:
                       "Ok(Self { len, modified })",
                       "let modified = modified.duration_since(std::time::UNIX_EPOCH).map(|d| web_time::UNIX_EPOCH + d).unwrap_or(web_time::UNIX_EPOCH); Ok(Self { len, modified })"
                   )
-
+              if "crates/format/" in p.as_posix():
+                  new_txt = new_txt.replace("duration_since(web_time::UNIX_EPOCH)", "duration_since(std::time::UNIX_EPOCH)")
+                  new_txt = new_txt.replace("duration_since(UNIX_EPOCH)", "duration_since(std::time::UNIX_EPOCH)")
               if new_txt != txt:
                   p.write_text(new_txt, encoding="utf-8")
           EOF
